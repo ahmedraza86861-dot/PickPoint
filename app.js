@@ -3,24 +3,27 @@ const cors = require('cors');
 const helmet = require('helmet');
 const rateLimit = require('express-rate-limit');
 
-const authRoutes = require('./auth.routes');
-const userRoutes = require('./user.routes');
-const rideRoutes = require('./ride.routes');
-const driverRoutes = require('./driver.routes');
-const paymentRoutes = require('./payment.routes');
-const errorHandler = require('./errorHandler.middleware');
-
 function createApp() {
   const app = express();
 
+  // Middleware
   app.use(helmet());
   app.use(cors());
   app.use(express.json());
 
-  const apiLimiter = rateLimit({ windowMs: 15 * 60 * 1000, max: 300 });
-  app.use('/api', apiLimiter);
+  // Rate limiting
+  const limiter = rateLimit({
+    windowMs: 15 * 60 * 1000, // 15 minutes
+    max: 100 // limit each IP to 100 requests per windowMs
+  });
+  app.use('/api', limiter);
 
-  app.get('/health', (req, res) => res.json({ status: 'ok' }));
+  // Routes
+  const authRoutes = require('./auth.routes');
+  const userRoutes = require('./user.routes');
+  const rideRoutes = require('./ride.routes');
+  const driverRoutes = require('./driver.routes');
+  const paymentRoutes = require('./payment.routes');
 
   app.use('/api/auth', authRoutes);
   app.use('/api/user', userRoutes);
@@ -28,6 +31,13 @@ function createApp() {
   app.use('/api/drivers', driverRoutes);
   app.use('/api/payments', paymentRoutes);
 
+  // Health check
+  app.get('/health', (req, res) => {
+    res.status(200).json({ status: 'ok' });
+  });
+
+  // Error handling middleware
+  const errorHandler = require('./errorHandler.middleware');
   app.use(errorHandler);
 
   return app;
