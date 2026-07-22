@@ -11,6 +11,9 @@ const client = redis.createClient({
 client.on('error', (err) => console.error('Redis Client Error:', err));
 client.on('connect', () => console.log('Redis connected'));
 
-client.connect();
+async function connectRedis() {
+  await client.connect();
+  return client;
+}
 
-module.exports = client;
+module.exports = { client, connectRedis };
