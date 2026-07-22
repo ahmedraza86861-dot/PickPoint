@@ -1,14 +1,25 @@
 const { Pool } = require('pg');
-require('dotenv').config();
+const dotenv = require('dotenv');
 
-// Single shared connection pool — every model imports this, nothing else.
+dotenv.config();
+
+// Parse the DATABASE_URL to extract host, port, etc.
+// Then force IPv4 by setting family: 4
 const pool = new Pool({
   connectionString: process.env.DATABASE_URL,
-  ssl: process.env.NODE_ENV === 'production' ? { rejectUnauthorized: false } : false,
+  ssl: {
+    rejectUnauthorized: false
+  },
+  // Force IPv4
+  family: 4
+});
+
+pool.on('connect', () => {
+  console.log('✅ PostgreSQL connected (IPv4 forced)');
 });
 
 pool.on('error', (err) => {
-  console.error('Unexpected PostgreSQL pool error:', err);
+  console.error('❌ PostgreSQL error:', err);
 });
 
 module.exports = pool;
