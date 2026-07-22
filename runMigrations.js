@@ -1,42 +1,43 @@
-/**
- * Simple migration runner — reads every .sql file in /migrations
- * in filename order and executes it against DATABASE_URL.
- * Run with: npm run migrate
- */
-/**
- * Simple migration runner — reads every .sql file in the SAME flat
- * directory as this script (numbered 001_, 002_, etc. so sort order
- * is also execution order) and runs it against DATABASE_URL.
- * Run with: npm run migrate
- */
+const { Pool } = require('pg');
 const fs = require('fs');
 const path = require('path');
-const pool = require('./db');
+const dotenv = require('dotenv');
+
+dotenv.config();
+
+// Force IPv4
+const pool = new Pool({
+  connectionString: process.env.DATABASE_URL,
+  ssl: { rejectUnauthorized: false },
+  family: 4
+});
 
 async function runMigrations() {
-  const migrationsDir = __dirname;
-  const files = fs.readdirSync(migrationsDir)
-    .filter(f => /^\d{3}_.*\.sql$/.test(f))
-    .sort();
+  try {
+    const migrationFiles = fs.readdirSync(__dirname)
+      .filter(f => f.endsWith('.sql'))
+      .sort();
 
-  console.log(`Found ${files.length} migration file(s).`);
+    console.log(`Found ${migrationFiles.length} migration file(s).`);
 
-  for (const file of files) {
-    const filePath = path.join(migrationsDir, file);
-    const sql = fs.readFileSync(filePath, 'utf8');
-    console.log(`Running migration: ${file}`);
-    try {
-      await pool.query(sql);
-      console.log(`  ✓ ${file} applied successfully`);
-    } catch (err) {
-      console.error(`  ✗ Failed on ${file}:`, err.message);
-      process.exit(1);
+    for (const file of migrationFiles) {
+      console.log(`Running migration: ${file}`);
+      const sql = fs.readFileSync(path.join(__dirname, file), 'utf8');
+      try {
+        await pool.query(sql);
+        console.log(`  ✅ ${file} completed`);
+      } catch (err) {
+        console.error(`  ✗ Failed on ${file}:`, err.message);
+        process.exit(1);
+      }
     }
-  }
 
-  console.log('All migrations applied.');
-  await pool.end();
-  process.exit(0);
+    console.log('✅ All migrations applied successfully.');
+    await pool.end();
+  } catch (err) {
+    console.error('Migration error:', err);
+    process.exit(1);
+  }
 }
 
 runMigrations();
